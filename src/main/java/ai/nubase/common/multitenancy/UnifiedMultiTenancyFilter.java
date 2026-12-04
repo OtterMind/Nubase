@@ -153,7 +153,8 @@ public class UnifiedMultiTenancyFilter extends OncePerRequestFilter {
                 MCP_LOG.error("MCP Request processing failed: method={}, uri={}, error={}",
                         request.getMethod(), requestPath, e.getMessage(), e);
             }
-            handleException(response, e.getMessage());
+            handleException(response, "/auth/v1/authorize".equals(requestPath)
+                        ? "Invalid project credential" : e.getMessage());
         } finally {
             try {
                 if (requestPath.startsWith("/mcp")) {
@@ -188,21 +189,6 @@ public class UnifiedMultiTenancyFilter extends OncePerRequestFilter {
         String appCode = null;
         String role = Role.AUTHENTICATED.getValue(); // Default role for OAuth callback
         boolean skipApikeyValidation = false;
-
-        // Special handling: OAuth authorize request
-        if ("/auth/v1/authorize".equals(requestPath)) {
-            appCode = request.getParameter("app_code");
-            if (StringUtils.isBlank(appCode)) {
-                appCode = extractAppCodeFromDomain(request);
-            }
-            if (StringUtils.isNotBlank(appCode)) {
-                DatabaseConfig databaseConfig = databaseConfigRepository.findByAppCode(appCode);
-                if (databaseConfig != null) {
-                    apikey = databaseConfig.getAuthenticatedToken();
-                    log.debug("OAuth authorize: Using authenticated token for app_code={}", appCode);
-                }
-            }
-        }
 
         // Special handling: OAuth callback request — derive appcode from the second-level domain and skip apikey validation
         if ("/auth/v1/callback".equals(requestPath)) {
@@ -261,6 +247,14 @@ public class UnifiedMultiTenancyFilter extends OncePerRequestFilter {
 
             if (StringUtils.isBlank(appCode) || StringUtils.isBlank(role)) {
                 throw new IllegalArgumentException("Token missing 'ref' or 'role' claim");
+            }
+        }
+
+        if ("/auth/v1/authorize".equals(requestPath)) {
+            String requestedProject = request.getParameter("app_code");
+            if ((StringUtils.isNotBlank(requestedProject) && !requestedProject.equals(appCode))
+                    || !(Role.ANON.getValue().equals(role) || Role.AUTHENTICATED.getValue().equals(role))) {
+                throw new IllegalArgumentException("Invalid project credential");
             }
         }
 

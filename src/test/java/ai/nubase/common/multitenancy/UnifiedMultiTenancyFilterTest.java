@@ -25,6 +25,8 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -35,6 +37,50 @@ class UnifiedMultiTenancyFilterTest {
     @AfterEach
     void tearDown() {
         MultiTenancyContext.clear();
+    }
+
+    @Test
+    void oauthAcceptsOnlyTheProjectBoundToTheSignedKey() throws Exception {
+        String project = "project";
+        String key = io.jsonwebtoken.Jwts.builder().claim("ref", project).claim("role", "anon")
+                .signWith(io.jsonwebtoken.security.Keys.hmacShaKeyFor(JWT_SECRET.getBytes(StandardCharsets.UTF_8)))
+                .compact();
+        var configs = mock(DatabaseConfigRepository.class);
+        var routing = mock(RoutingDataSource.class);
+        var tenant = DatabaseConfig.builder().appCode(project).dbKey(project).schemaName("public")
+                .dbSchemas(java.util.List.of("public")).jwtSecret(JWT_SECRET).enabled(true)
+                .initStatus(DatabaseInitStatus.INITIALIZED.name()).build();
+        when(configs.findByAppCode(project)).thenReturn(tenant);
+        when(routing.hasDataSource(project)).thenReturn(true);
+        var filter = new UnifiedMultiTenancyFilter(configs, routing, mock(JwtSecretService.class),
+                mock(OAuthStateService.class), mock(UserRepository.class));
+        for (String selector : java.util.List.of(project, "different-project")) {
+            var request = new MockHttpServletRequest("GET", "/auth/v1/authorize");
+            request.addParameter("app_code", selector);
+            request.addHeader("Apikey", key);
+            var response = new MockHttpServletResponse();
+            var invoked = new java.util.concurrent.atomic.AtomicBoolean();
+            filter.doFilter(request, response, (req, res) -> invoked.set(true));
+            assertEquals(project.equals(selector), invoked.get());
+            assertEquals(project.equals(selector) ? 200 : 401, response.getStatus());
+        }
+    }
+
+    @Test
+    void oauthProjectSelectorAloneCannotResolveATenant() throws Exception {
+        var configs = mock(DatabaseConfigRepository.class);
+        var routing = mock(RoutingDataSource.class);
+        var filter = new UnifiedMultiTenancyFilter(configs, routing, mock(JwtSecretService.class),
+                mock(OAuthStateService.class), mock(UserRepository.class));
+        var request = new MockHttpServletRequest("GET", "/auth/v1/authorize");
+        request.addParameter("app_code", "project");
+        var response = new MockHttpServletResponse();
+        var chain = mock(jakarta.servlet.FilterChain.class);
+
+        filter.doFilter(request, response, chain);
+
+        assertEquals(401, response.getStatus());
+        verifyNoInteractions(configs, routing, chain);
     }
 
     @Test
