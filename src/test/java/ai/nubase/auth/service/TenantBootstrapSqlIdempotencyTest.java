@@ -57,6 +57,34 @@ class TenantBootstrapSqlIdempotencyTest {
                 .contains("DROP EVENT TRIGGER IF EXISTS pgrst_watch;");
     }
 
+    @Test
+    void serviceRoleBypassRlsIsGuardedAndSplitsCleanly() throws Exception {
+        String rendered = readResource("db/supabase/init_roles.sql")
+                .replace("${service_role}", "service_role")
+                .replace("${authenticated_role}", "authenticated")
+                .replace("${anon_role}", "anon")
+                .replace("${db_user}", "demo_user");
+
+        DatabaseInitService service = new DatabaseInitService(null, null, null, null, null);
+        List<String> statements = service.splitSqlStatements(rendered);
+
+        assertThat(statements).noneMatch(stmt -> stmt.equals("ALTER ROLE service_role BYPASSRLS;"));
+        assertThat(statements)
+                .filteredOn(stmt -> stmt.startsWith("DO $$") && stmt.contains("rolbypassrls"))
+                .hasSize(1)
+                .allSatisfy(stmt -> assertThat(stmt)
+                        .contains("ALTER ROLE service_role BYPASSRLS;")
+                        .endsWith("$$;"));
+        assertThat(statements).contains(
+                "GRANT USAGE ON SCHEMA auth TO authenticated;",
+                "GRANT service_role TO demo_user;",
+                "DROP EVENT TRIGGER IF EXISTS pgrst_watch;"
+        );
+        assertThat(statements)
+                .filteredOn(stmt -> stmt.startsWith("CREATE EVENT TRIGGER pgrst_watch"))
+                .hasSize(1);
+    }
+
     private static String readResource(String path) throws Exception {
         ClassPathResource resource = new ClassPathResource(path);
         try (BufferedReader reader = new BufferedReader(

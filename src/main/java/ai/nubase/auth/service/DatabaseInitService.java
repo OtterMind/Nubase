@@ -923,6 +923,13 @@ public class DatabaseInitService {
                 executedSteps.add("Created user: " + dbUser);
             }
 
+            // Grant membership in dbUser to CURRENT_USER so non-superuser provisioning
+            // accounts (e.g. managed Postgres / RDS on PG 16+, where CREATEROLE grants
+            // ADMIN but not SET on newly created roles) can transfer ownership of the
+            // tenant database and public schema to dbUser.
+            String grantMemberSql = String.format("GRANT %s TO CURRENT_USER", SqlSafe.ident(dbUser));
+            metadataJdbcTemplate.execute(grantMemberSql);
+
             // Grant privileges
             String grantSql = String.format("GRANT ALL PRIVILEGES ON DATABASE %s TO %s", SqlSafe.ident(dbName), SqlSafe.ident(dbUser));
             metadataJdbcTemplate.execute(grantSql);
@@ -1224,7 +1231,7 @@ public class DatabaseInitService {
      * Split a SQL script into individual statements.
      * Handles PostgreSQL function definitions ($$-delimited blocks).
      */
-    private List<String> splitSqlStatements(String sqlScript) {
+    List<String> splitSqlStatements(String sqlScript) {
         List<String> statements = new ArrayList<>();
         StringBuilder currentStatement = new StringBuilder();
         boolean inDollarQuote = false;

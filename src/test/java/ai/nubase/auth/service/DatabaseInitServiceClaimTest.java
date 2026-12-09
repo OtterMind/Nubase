@@ -174,4 +174,35 @@ class DatabaseInitServiceClaimTest {
                 .hasMessageNotContaining(sentinel);
         assertThat(output).doesNotContain(sentinel);
     }
+
+    @Test
+    void grantsNewTenantUserToCurrentUserBeforeTransferringDatabaseOwnership() {
+        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+        when(jdbcTemplate.queryForList(anyString(), eq(String.class), eq("db_demo")))
+                .thenReturn(java.util.List.of());
+        when(jdbcTemplate.queryForObject(anyString(), eq(Boolean.class), eq("db_demo_user")))
+                .thenReturn(false);
+        DatabaseInitService service = new DatabaseInitService(
+                mock(DatabaseConfigRepository.class),
+                mock(EncryptionService.class),
+                mock(DefaultGatewayKeyProvisioner.class),
+                mock(ProjectProvisioningLeaseService.class),
+                jdbcTemplate);
+
+        service.createDatabaseAndUser(
+                "db_demo",
+                "db_demo_user",
+                "pw-test-123",
+                false,
+                new ArrayList<>());
+
+        InOrder order = inOrder(jdbcTemplate);
+        order.verify(jdbcTemplate).execute("CREATE DATABASE \"db_demo\" ENCODING 'UTF8'");
+        order.verify(jdbcTemplate).execute("CREATE USER \"db_demo_user\" WITH PASSWORD 'pw-test-123'");
+        order.verify(jdbcTemplate).execute("GRANT \"db_demo_user\" TO CURRENT_USER");
+        order.verify(jdbcTemplate).execute("GRANT ALL PRIVILEGES ON DATABASE \"db_demo\" TO \"db_demo_user\"");
+        order.verify(jdbcTemplate).execute("ALTER DATABASE \"db_demo\" OWNER TO \"db_demo_user\"");
+        order.verify(jdbcTemplate).execute("REVOKE CONNECT ON DATABASE \"db_demo\" FROM PUBLIC");
+        order.verify(jdbcTemplate).execute("GRANT CONNECT ON DATABASE \"db_demo\" TO \"db_demo_user\"");
+    }
 }

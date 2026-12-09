@@ -147,8 +147,19 @@ ALTER DEFAULT PRIVILEGES IN SCHEMA assets
     GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO ${service_role};
 -- ASSETS-END
 
--- Grant bypass RLS privilege to service role
-ALTER ROLE ${service_role} BYPASSRLS;
+-- Grant bypass RLS privilege to service role (skip when already granted so
+-- non-superuser provisioning accounts on managed Postgres / RDS succeed once
+-- service_role has been pre-created with BYPASSRLS)
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_roles
+        WHERE rolname = lower('${service_role}') AND rolbypassrls
+    ) THEN
+        ALTER ROLE ${service_role} BYPASSRLS;
+    END IF;
+END
+$$;
 
 -- ==================================================
 -- AUTHENTICATED ROLE (Authenticated users - must follow RLS)
