@@ -407,7 +407,21 @@ NOTIFY pgrst, 'reload schema';
 END;
 $$ LANGUAGE plpgsql;
 
-DROP EVENT TRIGGER IF EXISTS pgrst_watch;
-CREATE EVENT TRIGGER pgrst_watch
-ON ddl_command_end
-EXECUTE PROCEDURE pgrst_watch();
+-- A managed database template can supply the watcher under an administrator-owned schema.
+DO $$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM pg_catalog.pg_event_trigger
+        WHERE evtname = 'pgrst_watch'
+          AND evtevent = 'ddl_command_end'
+          AND evtenabled IN ('O', 'A')
+          AND evttags IS NULL
+          AND evtfoid = pg_catalog.to_regprocedure('nubase_internal.pgrst_watch()')
+    ) THEN
+        RETURN;
+    END IF;
+
+    DROP EVENT TRIGGER IF EXISTS pgrst_watch;
+    CREATE EVENT TRIGGER pgrst_watch ON ddl_command_end EXECUTE FUNCTION public.pgrst_watch();
+END;
+$$;
