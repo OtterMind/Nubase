@@ -86,6 +86,9 @@ public class DatabaseInitService {
     @Value("${pgrst.multidb.postgres.port}")
     private Integer postgresPort;
 
+    @Value("${pgrst.multidb.postgres.tenant-template:}")
+    private String tenantDatabaseTemplate;
+
     @Value("${spring.datasource.metadata.username}")
     private String metadataUsername;
 
@@ -898,6 +901,9 @@ public class DatabaseInitService {
                         "CREATE DATABASE %s ENCODING 'UTF8'",
                         SqlSafe.ident(dbName)
                 );
+                if (tenantDatabaseTemplate != null && !tenantDatabaseTemplate.isBlank()) {
+                    createDbSql += " TEMPLATE " + SqlSafe.ident(tenantDatabaseTemplate);
+                }
                 metadataJdbcTemplate.execute(createDbSql);
                 log.info("Created database: {}", dbName);
                 executedSteps.add("Created database: " + dbName);

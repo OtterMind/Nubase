@@ -382,6 +382,7 @@ pgrst:
     postgres:
       host: ${POSTGRES_HOST:localhost}
       port: ${POSTGRES_PORT:5432}
+      tenant-template: ${POSTGRES_TENANT_TEMPLATE:}
 
     # service-role JWT for the metadata DB itself (separate from per-tenant service_role).
     # MUST be set via env in any non-throwaway deployment — the default below is an

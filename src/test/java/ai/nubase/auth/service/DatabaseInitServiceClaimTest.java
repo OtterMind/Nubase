@@ -9,6 +9,8 @@ import ai.nubase.postgrest.multidb.DatabaseConfigRepository;
 import ai.nubase.postgrest.multidb.EncryptionService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.springframework.boot.test.system.CapturedOutput;
@@ -146,6 +148,26 @@ class DatabaseInitServiceClaimTest {
         assertThat(response.getError()).doesNotContain(sentinel);
         assertThat(response.getErrorDetails()).doesNotContain(sentinel);
         assertThat(output).doesNotContain(sentinel);
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = {
+            "'' | CREATE DATABASE \"db_demo\" ENCODING 'UTF8'",
+            "tenant-template | CREATE DATABASE \"db_demo\" ENCODING 'UTF8' TEMPLATE \"tenant-template\""
+    }, delimiter = '|')
+    void createsDatabaseWithConfiguredTemplate(String template, String expectedSql) {
+        JdbcTemplate jdbcTemplate = mock(JdbcTemplate.class);
+        DatabaseInitService service = new DatabaseInitService(
+                mock(DatabaseConfigRepository.class),
+                mock(EncryptionService.class),
+                mock(DefaultGatewayKeyProvisioner.class),
+                mock(ProjectProvisioningLeaseService.class),
+                jdbcTemplate);
+        ReflectionTestUtils.setField(service, "tenantDatabaseTemplate", template);
+
+        service.createDatabaseAndUser("db_demo", "db_demo_user", "test-password", false, new ArrayList<>());
+
+        verify(jdbcTemplate).execute(expectedSql);
     }
 
     @Test
