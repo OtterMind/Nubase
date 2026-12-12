@@ -59,3 +59,5 @@ When running outside local development:
 - **Protect storage credentials** (R2/S3/MinIO keys) and scope buckets correctly.
 
 See `docs/` for configuration and architecture details.
+
+OAuth authorization requests must carry the signed project publishable key. A project selector alone cannot start the flow. Browser applications can use a same-origin proxy that attaches the project key to the upstream request.
