@@ -52,4 +52,22 @@ class PostgrestRowLimitResolverTest {
         assertThat(resolved.offset()).isEqualTo(0L);
         assertThat(resolved.limit()).isEqualTo(10L);
     }
+
+    @Test
+    void reversedRangeWithoutCap_clampsLimitToZero() {
+        // "Range: items=9-0" is unsatisfiable; end - start + 1 = -8 must not reach SQL
+        // as a negative LIMIT (PostgreSQL rejects it with "LIMIT must not be negative").
+        var range = RangeHeader.builder().unit("items").start(9L).end(0L).build();
+        var resolved = PostgrestRowLimitResolver.resolve(range, null);
+        assertThat(resolved.offset()).isEqualTo(9L);
+        assertThat(resolved.limit()).isEqualTo(0L);
+    }
+
+    @Test
+    void reversedRangeWithCap_clampsLimitToZero() {
+        var range = RangeHeader.builder().unit("items").start(9L).end(0L).build();
+        var resolved = PostgrestRowLimitResolver.resolve(range, 1000);
+        assertThat(resolved.offset()).isEqualTo(9L);
+        assertThat(resolved.limit()).isEqualTo(0L);
+    }
 }

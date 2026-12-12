@@ -37,7 +37,9 @@ public final class PostgrestRowLimitResolver {
         Long offset = range.getStart();
         Long limit = null;
         if (range.getEnd() != null && range.getStart() != null) {
-            limit = range.getEnd() - range.getStart() + 1;
+            // A reversed/empty range (end < start) requests zero rows; never emit a
+            // negative SQL LIMIT, which PostgreSQL rejects with "LIMIT must not be negative".
+            limit = Math.max(0L, range.getEnd() - range.getStart() + 1);
         }
         return new ResolvedPagination(offset, limit);
     }
@@ -53,7 +55,9 @@ public final class PostgrestRowLimitResolver {
             long requested = range.getEnd() + 1;
             return new ResolvedPagination(null, Math.min(requested, cap));
         }
-        long requested = range.getEnd() - range.getStart() + 1;
+        // A reversed/empty range (end < start) requests zero rows; clamp to 0 so the
+        // capped limit never goes negative (PostgreSQL rejects a negative LIMIT).
+        long requested = Math.max(0L, range.getEnd() - range.getStart() + 1);
         return new ResolvedPagination(resolvedOffset, Math.min(requested, cap));
     }
 
