@@ -13,6 +13,14 @@ Official website: [https://nubase.ai](https://nubase.ai)
 [![Docker pulls](https://img.shields.io/docker/pulls/ottermind/nubase?logo=docker&label=docker%20pulls&color=2496ED)](https://hub.docker.com/r/ottermind/nubase)
 [![GitHub stars](https://img.shields.io/github/stars/OtterMind/Nubase?style=social)](https://github.com/OtterMind/Nubase)
 
+<a href="https://saasisdead.si/firebase/nubase" target="_blank" rel="noopener">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://saasisdead.si/badge/project/firebase/nubase.svg?theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://saasisdead.si/badge/project/firebase/nubase.svg?theme=light" />
+    <img alt="Replacing Firebase — SaaS is dead" src="https://saasisdead.si/badge/project/firebase/nubase.svg?theme=light" height="64" />
+  </picture>
+</a>
+
 <p align="center">
   <a href="https://github.com/OtterMind/Nubase">
     <img src="https://cdn.chat2db-ai.com/front/release/Area.gif" alt="Give Nubase a star on GitHub" width="720" />
